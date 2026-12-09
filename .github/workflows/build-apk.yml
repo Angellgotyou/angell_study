@@ -24,6 +24,13 @@ jobs:
       - name: Generate Android platform files
         run: flutter create . --platforms=android --project-name angell_study --org com.angell
 
+      # Contourne un bug de l'outil "lint" d'Android (plante sur image_picker)
+      - name: Disable Android lint on release
+        run: |
+          f=android/build.gradle.kts; [ -f "$f" ] || f=android/build.gradle
+          printf '\nsubprojects {\n    tasks.matching { it.name.contains("lintVital") }.configureEach { enabled = false }\n}\n' >> "$f"
+          tail -5 "$f"
+
       - run: flutter pub get
 
       - name: Build release APK
