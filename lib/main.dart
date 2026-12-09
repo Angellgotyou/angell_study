@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
-import 'home.dart';
+import 'shell.dart';
 import 'store.dart';
 
 Future<void> main() async {
@@ -16,19 +17,14 @@ class AngellApp extends StatelessWidget {
   final AppStore store;
 
   ThemeData _theme(Brightness b) {
-    final bg = b == Brightness.light ? Colors.white : const Color(0xFF191919);
     return ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
         seedColor: const Color(0xFF6C5CE7),
         brightness: b,
       ),
-      scaffoldBackgroundColor: bg,
-      appBarTheme: AppBarTheme(
-        backgroundColor: bg,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-      ),
+      scaffoldBackgroundColor:
+          b == Brightness.light ? const Color(0xFFFAFAFD) : const Color(0xFF14141A),
     );
   }
 
@@ -39,10 +35,17 @@ class AngellApp extends StatelessWidget {
       builder: (context, _) => MaterialApp(
         title: 'Angell Study',
         debugShowCheckedModeBanner: false,
+        locale: const Locale('fr'),
+        supportedLocales: const [Locale('fr'), Locale('en')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
         themeMode: store.dark ? ThemeMode.dark : ThemeMode.light,
         theme: _theme(Brightness.light),
         darkTheme: _theme(Brightness.dark),
-        home: HomeScreen(store: store),
+        home: Shell(store: store),
       ),
     );
   }

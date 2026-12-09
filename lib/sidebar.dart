@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'models.dart';
+import 'pdf_export.dart';
 import 'store.dart';
 import 'ui.dart';
 
@@ -25,6 +26,17 @@ class _SidebarState extends State<Sidebar> {
     });
   }
 
+  Future<void> _pdf(BuildContext context, String name, List<PageDoc> pages) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await exportPagesPdf(name, pages);
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text("L'export PDF a échoué")),
+      );
+    }
+  }
+
   Widget _menu(Map<String, String> items, void Function(String) onSelected) {
     return PopupMenuButton<String>(
       icon: const Icon(Icons.more_horiz, size: 18),
@@ -35,6 +47,14 @@ class _SidebarState extends State<Sidebar> {
         for (final e in items.entries)
           PopupMenuItem(value: e.key, child: Text(e.value)),
       ],
+    );
+  }
+
+  Widget _chevron(bool closed, {double size = 24}) {
+    return AnimatedRotation(
+      turns: closed ? 0 : 0.25,
+      duration: const Duration(milliseconds: 200),
+      child: Icon(Icons.chevron_right, size: size),
     );
   }
 
@@ -53,16 +73,15 @@ class _SidebarState extends State<Sidebar> {
                     const Expanded(
                       child: Text(
                         'Angell Study',
-                        style: TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.w700),
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                       ),
                     ),
                     IconButton(
                       tooltip: 'Nouvelle matière',
                       icon: const Icon(Icons.add),
                       onPressed: () async {
-                        final n = await askText(context, 'Nouvelle matière');
-                        if (n != null) store.addSubject(n);
+                        final r = await askSubject(context);
+                        if (r != null) store.addSubject(r[0], r[1]);
                       },
                     ),
                   ],
@@ -95,11 +114,11 @@ class _SidebarState extends State<Sidebar> {
       ListTile(
         dense: true,
         contentPadding: const EdgeInsets.only(left: 8, right: 4),
-        leading: Icon(closed ? Icons.chevron_right : Icons.expand_more),
+        leading: _chevron(closed),
         horizontalTitleGap: 0,
         title: Row(
           children: [
-            Icon(Icons.folder_outlined, size: 18, color: Color(s.color)),
+            Text(s.emoji, style: const TextStyle(fontSize: 18)),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -111,7 +130,11 @@ class _SidebarState extends State<Sidebar> {
           ],
         ),
         trailing: _menu(
-          {'chapter': 'Ajouter un chapitre', 'rename': 'Renommer', 'delete': 'Supprimer'},
+          {
+            'chapter': 'Ajouter un chapitre',
+            'edit': 'Modifier',
+            'delete': 'Supprimer',
+          },
           (v) async {
             if (v == 'chapter') {
               final n = await askText(context, 'Nouveau chapitre');
@@ -119,9 +142,14 @@ class _SidebarState extends State<Sidebar> {
                 _collapsed.remove(s.id);
                 store.addChapter(s, n);
               }
-            } else if (v == 'rename') {
-              final n = await askText(context, 'Renommer', initial: s.name);
-              if (n != null) store.renameSubject(s, n);
+            } else if (v == 'edit') {
+              final r = await askSubject(
+                context,
+                title: 'Modifier la matière',
+                name: s.name,
+                emoji: s.emoji,
+              );
+              if (r != null) store.editSubject(s, r[0], r[1]);
             } else if (v == 'delete') {
               if (await confirm(context, 'Supprimer "${s.name}" et tout son contenu ?')) {
                 store.deleteSubject(s);
@@ -142,16 +170,23 @@ class _SidebarState extends State<Sidebar> {
       ListTile(
         dense: true,
         contentPadding: const EdgeInsets.only(left: 24, right: 4),
-        leading: Icon(closed ? Icons.chevron_right : Icons.expand_more, size: 20),
+        leading: _chevron(closed, size: 20),
         horizontalTitleGap: 0,
         title: Text(c.name, overflow: TextOverflow.ellipsis),
         trailing: _menu(
-          {'page': 'Ajouter une page', 'rename': 'Renommer', 'delete': 'Supprimer'},
+          {
+            'page': 'Ajouter une page',
+            'pdf': 'Exporter en PDF',
+            'rename': 'Renommer',
+            'delete': 'Supprimer',
+          },
           (v) async {
             if (v == 'page') {
               _collapsed.remove(c.id);
               store.addPage(c);
               widget.onPicked?.call();
+            } else if (v == 'pdf') {
+              await _pdf(context, c.name, c.pages);
             } else if (v == 'rename') {
               final n = await askText(context, 'Renommer', initial: c.name);
               if (n != null) store.renameChapter(c, n);
@@ -177,9 +212,15 @@ class _SidebarState extends State<Sidebar> {
               overflow: TextOverflow.ellipsis,
             ),
             trailing: _menu(
-              {'rename': 'Renommer', 'delete': 'Supprimer'},
+              {
+                'pdf': 'Exporter en PDF',
+                'rename': 'Renommer',
+                'delete': 'Supprimer',
+              },
               (v) async {
-                if (v == 'rename') {
+                if (v == 'pdf') {
+                  await _pdf(context, p.title, [p]);
+                } else if (v == 'rename') {
                   final n = await askText(context, 'Renommer', initial: p.title);
                   if (n != null) store.renamePage(p, n);
                 } else if (v == 'delete') {
